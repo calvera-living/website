@@ -1,0 +1,451 @@
+/* CALVERA LIVING – Version 2 „Bühne“ (aufgeräumt)
+   Ablauf: Startbild → zieht sich ins Fenster → Kollektion (4 Zustände) → Statement →
+   „Ihr nächster Schritt“ (Raster mit Karten) → Fußzeile.
+   Nur Montserrat, alles eckig. */
+
+@font-face { font-family: "Montserrat"; src: url("../assets/fonts/Montserrat-Light.ttf") format("truetype"); font-weight: 300; font-display: swap; }
+@font-face { font-family: "Montserrat"; src: url("../assets/fonts/Montserrat-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Montserrat"; src: url("../assets/fonts/Montserrat-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+
+:root {
+  --petrol: #054958;
+  --grau: #5e5952;
+  --off: #efefee;
+  --weiss: #ffffff;
+  --ink: #054958;              /* dunkle Texte und Fußzeile im Markenpetrol */
+  --line: rgba(5, 73, 88, .16);
+  --wline: rgba(255, 255, 255, .26);
+  --pad: clamp(20px, 3.4vw, 56px);
+  --space: clamp(120px, 14vw, 220px);
+  --ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; border-radius: 0; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; font-family: "Montserrat", system-ui, sans-serif; font-weight: 400;
+  font-size: 14px; line-height: 1.7; color: var(--grau); background: var(--weiss);
+  -webkit-font-smoothing: antialiased; overflow-x: clip;
+}
+img { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+p { margin: 0; }
+
+.skip { position: absolute; left: -999px; top: 8px; background: var(--weiss); padding: 8px 12px; z-index: 100; }
+.skip:focus { left: 8px; }
+
+.label { font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--grau); }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 14px; padding: 16px 26px;
+  font-size: 13px; font-weight: 500; position: relative; overflow: hidden; isolation: isolate; transition: color .5s var(--ease);
+}
+.btn::before { content: ""; position: absolute; inset: 0; transform: translateY(101%); transition: transform .55s var(--ease); z-index: -1; }
+.btn::after { content: "→"; transition: transform .5s var(--ease); }
+.btn:hover::before { transform: none; }
+.btn:hover::after { transform: translateX(4px); }
+.btn--white { background: var(--weiss); color: var(--ink); }
+.btn--white::before { background: var(--petrol); }
+/* Auf Petrol bleibt der Button im Hover als weiß umrandete Fläche sichtbar */
+.btn--white { box-shadow: inset 0 0 0 1px var(--weiss); }
+/* Füllung wächst innerhalb der Kontur von unten nach oben (clip statt Verschieben),
+   so wird die weiße Linie rundum zu keinem Zeitpunkt überdeckt */
+.btn--white::before { inset: 1px; transform: none; clip-path: inset(100% 0 0 0); transition: clip-path .55s var(--ease); }
+.btn--white:hover::before { clip-path: inset(0 0 0 0); }
+.btn--white:hover { color: var(--weiss); }
+
+.link { display: inline-flex; align-items: center; gap: 12px; padding-bottom: 5px; font-size: 13px; font-weight: 500; color: var(--ink); position: relative; }
+.link::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: currentColor; transform-origin: left; transition: transform .7s var(--ease); }
+.link::after { content: "→"; transition: transform .6s var(--ease); }
+.link:hover::before { transform: scaleX(.3); }
+.link:hover::after { transform: translateX(6px); }
+
+/* ---------- Navigation ---------- */
+.nav {
+  position: fixed; z-index: 50; top: 0; left: 0; right: 0; height: 76px; padding: 0 var(--pad);
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  color: var(--ink); background: rgba(255, 255, 255, .94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+  transition: transform .6s var(--ease), background .5s, color .5s, border-color .5s;
+}
+.nav.is-dark { color: var(--weiss); background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom-color: var(--wline); }
+.nav.is-hidden { transform: translateY(-100%); }
+.nav__left, .nav__right { display: flex; gap: 32px; }
+.nav__right { justify-self: end; }
+.nav a { font-size: 13px; font-weight: 500; position: relative; }
+.nav__left a::after, .nav__right a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform .6s var(--ease); }
+.nav__left a:hover::after, .nav__right a:hover::after { transform: scaleX(1); transform-origin: left; }
+.nav__logo { position: relative; display: block; width: 140px; height: 36px; }
+.nav__logo img { position: absolute; inset: 0; width: 140px; height: auto; transition: opacity .5s; }
+.nav__logo-w { opacity: 0; }
+.nav.is-dark .nav__logo-w { opacity: 1; }
+.nav.is-dark .nav__logo-p { opacity: 0; }
+
+/* =====================================================================
+   1: Startbild – öffnet sich beim Laden, zoomt beim Scrollen leicht heran
+   --h = 0..1 (wie weit das Startbild schon weggescrollt ist)
+   ===================================================================== */
+.hero { position: relative; height: 100vh; height: 100svh; min-height: 620px; overflow: hidden; color: var(--weiss); background: var(--weiss); --h: 0; }
+.hero__media { position: absolute; inset: 0; overflow: hidden; }
+html:not(.no-js) .hero__media { animation: heroOpen 2.2s var(--ease) both; }
+@keyframes heroOpen { from { clip-path: inset(12% 14% 12% 14%); } to { clip-path: inset(0 0 0 0); } }
+.hero__media img { width: 100%; height: 100%; object-fit: cover; transform: translateY(calc(var(--h) * 14%)) scale(calc(1 + var(--h) * .1)); will-change: transform; }
+.hero__shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(16,26,28,.62), rgba(16,26,28,0) 55%), rgba(16,26,28,.18); }
+.hero__in { position: absolute; inset: 0; z-index: 2; opacity: calc(1 - var(--h) * 1.8); transform: translateY(calc(var(--h) * -80px)); }
+.hero__title { position: absolute; left: var(--pad); right: var(--pad); top: 27%; margin: 0;
+  font-weight: 300; font-size: clamp(60px, 9.6vw, 176px); line-height: .94; letter-spacing: -.035em; }
+/* Rahmen für das Hereinsteigen: unten genug Platz für Unterlängen (g, ß), per negativem Rand ausgeglichen */
+.hero__title > span { display: block; overflow: hidden; padding-bottom: .22em; margin-bottom: -.22em; }
+.hero__title > span > span { display: block; }
+.hero__l2 { padding-left: 24%; }
+html:not(.no-js) .hero__title > span > span { animation: rise 1.6s var(--ease) both; }
+html:not(.no-js) .hero__l2 > span { animation-delay: .15s !important; }
+@keyframes rise { from { transform: translateY(105%); } to { transform: none; } }
+.hero__lead { position: absolute; left: var(--pad); bottom: 40px; max-width: 520px; font-size: 14px; line-height: 1.6; color: rgba(255,255,255,.9); }
+.hero__scroll { position: absolute; right: var(--pad); bottom: 40px; display: flex; align-items: center; gap: 14px; font-size: 12px; font-weight: 500; }
+.hero__scroll::after { content: ""; width: 1px; height: 44px; background: var(--weiss); transform-origin: top; animation: hint 2.2s var(--ease) infinite; }
+@keyframes hint { 0% { transform: scaleY(0); transform-origin: top; } 50% { transform: scaleY(1); transform-origin: top; } 51% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
+html:not(.no-js) .hero__lead, html:not(.no-js) .hero__scroll { animation: fadeUp 1.4s .5s var(--ease) both; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+/* =====================================================================
+   2: Kollektion als feste Bühne mit Rasterlinien
+   Das Script zerlegt jedes Produktbild in 4 Spalten (.slice, --k = 0..3).
+   Neues Bild: Spalten wischen nacheinander von unten herein – entlang der Linien.
+   ===================================================================== */
+.stage { position: relative; height: 320vh; background: var(--weiss); }
+.stage__pin { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 620px; overflow: hidden; color: var(--weiss); }
+
+.stage__layers, .layer { position: absolute; inset: 0; }
+.layer { z-index: 0; }
+.layer.was-on { z-index: 1; }
+.layer.is-on { z-index: 2; }
+/* Wechsel: neues Bild schiebt sich als Ganzes von rechts herein (Parallaxe: das Bild gleitet langsamer nach),
+   das alte weicht leicht zurück und dunkelt ab */
+/* Wisch: neues Bild schiebt sich von rechts herein und zoomt dabei zurück (Parallaxe),
+   das alte weicht zurück und dunkelt ab */
+.layer { overflow: hidden; clip-path: inset(0 0 0 100%); transition: clip-path 1.3s cubic-bezier(.77, 0, .18, 1); }
+.layer.is-on, .layer.was-on { clip-path: inset(0 0 0 0); }
+.no-js .layer:first-child { clip-path: none; }
+.layer > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  transform: translateX(18%) scale(1.28); transition: transform 1.8s cubic-bezier(.77, 0, .18, 1), filter 1.3s; }
+.layer.is-on > img { transform: none; }
+/* Kurzzeitiger Startzustand vor jedem Wechsel (ohne Animation) */
+.layer.is-reset, .layer.is-reset > img, .copy.is-reset .copy__name i, .copy.is-reset .copy__side { transition: none !important; }
+.layer.was-on > img { transform: translateX(-12%) scale(1.1); filter: brightness(.5); }
+
+/* Feine Lichtkante, die mit der Wischkante läuft */
+.stage__edge { position: absolute; z-index: 4; top: 0; bottom: 0; left: 100%; width: 1px; background: rgba(255,255,255,.9);
+  box-shadow: 0 0 24px 4px rgba(255,255,255,.35); opacity: 0; pointer-events: none; }
+.stage__edge.run { animation: edgeRun 1.3s cubic-bezier(.77, 0, .18, 1) both; }
+@keyframes edgeRun { 0% { left: 100%; opacity: 0; } 10% { opacity: 1; } 85% { opacity: 1; } 100% { left: 0; opacity: 0; } }
+
+.stage__shade { position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(10,20,22,.45), rgba(10,20,22,0) 26%), linear-gradient(to top, rgba(10,20,22,.65), rgba(10,20,22,0) 50%); }
+.stage__lines { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.stage__lines i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.14); }
+.stage__lines i:nth-child(1) { left: 25%; }
+.stage__lines i:nth-child(2) { left: 50%; }
+.stage__lines i:nth-child(3) { left: 75%; }
+
+/* Weißer Trenner vor der Bühne */
+.intro { display: grid; grid-template-columns: 25% 1fr 25%; gap: 0; align-items: end; padding: var(--space) var(--pad); background: var(--weiss); }
+.intro .label { align-self: start; padding-top: 12px; }
+.intro__title { margin: 0; font-weight: 300; font-size: clamp(36px, 4.4vw, 76px); line-height: 1.05; letter-spacing: -.03em; color: var(--ink); }
+.intro__text { max-width: 320px; justify-self: end; }
+
+/* Inhalt je Produkt: Name steigt aus einer Kante, Infos blenden versetzt ein */
+.copy { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.copy.is-on { pointer-events: auto; }
+.copy__name {
+  position: absolute; left: var(--pad); bottom: clamp(28px, 5vh, 64px); margin: 0;
+  font-weight: 300; font-size: clamp(56px, 8vw, 140px); line-height: .8; letter-spacing: .02em; text-transform: uppercase;
+  overflow: hidden; padding: .06em 0 .12em; margin-bottom: -.12em;
+}
+/* Name Buchstabe für Buchstabe: neue steigen nacheinander aus der Kante, alte gleiten nacheinander nach oben weg
+   (das Script zerlegt den Namen in <i style="--i:n">) */
+.copy__name span { display: block; }
+.copy__name i { display: inline-block; font-style: normal; transform: translateY(140%);
+  transition: transform .55s cubic-bezier(.77, 0, .18, 1) calc(var(--i) * 25ms); }
+.copy.was-on .copy__name i { transform: translateY(-140%); }
+.copy.is-on .copy__name i { transform: none; transition: transform 1s cubic-bezier(.22, 1, .36, 1) calc(.4s + var(--i) * 55ms); }
+.no-js .copy.is-on .copy__name i { transform: none; }
+.copy__side {
+  position: absolute; left: calc(75% + 28px); right: var(--pad); bottom: clamp(32px, 6vh, 72px); max-width: 300px;
+  opacity: 0; transform: translateY(20px); transition: opacity .4s var(--ease), transform .5s var(--ease);
+}
+.copy.is-on .copy__side { opacity: 1; transform: none; transition: opacity .9s var(--ease) .5s, transform 1s var(--ease) .5s; }
+.copy__side .label { color: rgba(255,255,255,.82); }
+.copy__claim { font-weight: 300; font-size: clamp(18px, 1.5vw, 24px); line-height: 1.3; margin: 10px 0 22px; }
+.copy__go { display: inline-flex; gap: 12px; padding-bottom: 5px; font-size: 13px; font-weight: 500; border-bottom: 1px solid currentColor; }
+.copy__go::after { content: "→"; transition: transform .6s var(--ease); }
+.copy__go:hover::after { transform: translateX(6px); }
+
+/* ---------- Statement ---------- */
+.lead { padding: var(--space) var(--pad); display: grid; grid-template-columns: 30% 1fr; align-items: start; }
+.lead .label { padding-top: 18px; }
+.lead__text { font-weight: 300; font-size: clamp(30px, 4.1vw, 72px); line-height: 1.16; letter-spacing: -.025em; color: var(--ink); margin: 0; max-width: 17em; }
+/* Wörter färben sich beim Scrollen ein */
+.lead__text .w { opacity: .14; transition: opacity .35s linear; }
+.lead__text .w.on { opacity: 1; }
+.no-js .lead__text .w { opacity: 1; }
+
+/* =====================================================================
+   „Momente“: ein Foto im Vollbild zoomt heraus zum Raster aus neun Fotos
+   --s = aktuelle Skalierung (per JS, vom Vollbild-Faktor bis 1), --k = Fortschritt
+   ===================================================================== */
+.moments { position: relative; height: 320vh; background: var(--weiss); --s: 3; --k: 0; }
+.moments__pin { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 640px; overflow: hidden; }
+.moments__grid {
+  position: absolute; inset: 0; padding: 96px var(--pad) var(--pad);
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 12px;
+  /* kein will-change: sonst zeichnet der Browser das Raster nur einmal klein und skaliert es unscharf hoch */
+  transform: scale(var(--s)); transform-origin: var(--ox, 50%) var(--oy, 50%);
+}
+/* =====================================================================
+   Wofür Calvera steht: ein riesiges Wort, das Foto liegt IN den Buchstaben und wandert beim Scrollen (--bp)
+   ===================================================================== */
+.values { position: relative; height: 580vh; background: var(--weiss); --bp: 50%; }
+.values__pin { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 620px; overflow: hidden; padding: 100px var(--pad) 48px; }
+.values__top { display: grid; grid-template-columns: 25% 1fr; align-items: baseline; position: relative; z-index: 1; }
+.values__title { margin: 0; font-weight: 300; font-size: clamp(20px, 1.6vw, 26px); color: var(--ink); }
+.values__words { position: absolute; inset: 0; }
+.vword { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh; text-align: center; padding: 0 var(--pad); pointer-events: none; }
+.vword__w {
+  margin: 0 0 -.18em; padding: .06em .04em .18em; font-weight: 500; font-size: clamp(60px, 11.5vw, 230px); line-height: .9; letter-spacing: -.045em;
+  white-space: nowrap;   /* immer einzeilig – die Größe setzt das Script auf eine feste Breite */
+  background-image: var(--img); background-size: cover; background-position: 50% var(--bp);
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  clip-path: inset(0 0 100% 0); transform: translateY(60px);
+  transition: clip-path 1s cubic-bezier(.77, 0, .18, 1), transform 1.2s cubic-bezier(.22, 1, .36, 1);
+}
+/* Immer zwei Sätze, jeder in einer eigenen Zeile */
+.vword__t { margin: 0; font-size: 15px; line-height: 1.7; color: var(--grau); opacity: 0; transform: translateY(16px);
+  transition: opacity .5s var(--ease), transform .6s var(--ease); }
+.vword__t span { display: block; white-space: nowrap; }
+.vword.is-on .vword__w { clip-path: inset(-10% 0 -10% 0); transform: none; transition-delay: .15s; }
+.vword.is-on .vword__t { opacity: 1; transform: none; transition: opacity 1s var(--ease) .6s, transform 1.1s var(--ease) .6s; }
+.vword.was-on .vword__w { clip-path: inset(0 0 100% 0); transform: translateY(-60px); }
+.no-js .vword:first-child .vword__w, .no-js .vword:first-child .vword__t { clip-path: none; transform: none; opacity: 1; }
+
+/* Je Foto per JS: --o = 0..1 (Einlauf von innen nach außen), --dy = gegenläufige Spaltenbewegung */
+.moments__grid figure { position: relative; margin: 0; overflow: hidden; background: var(--off);
+  opacity: var(--o, 1); transform: translateY(var(--dy, 0px)) scale(calc(.9 + var(--o, 1) * .1)); }
+.moments__grid img { width: 100%; height: 100%; object-fit: cover; transform: scale(calc(1 + (var(--s) - 1) * .08));
+  transition: scale 1.2s var(--ease); }
+.moments__grid figure::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(10,20,22,.55), rgba(10,20,22,0) 45%);
+  opacity: 0; transition: opacity .6s var(--ease); pointer-events: none; }
+.moments__grid figcaption { position: absolute; z-index: 1; left: 18px; bottom: 14px; color: var(--weiss); font-weight: 300; font-size: clamp(16px, 1.3vw, 22px);
+  opacity: 0; transform: translateY(10px); transition: opacity .5s var(--ease), transform .7s var(--ease); pointer-events: none; }
+/* Überfahren: Foto zoomt leicht, kurze Zeile erscheint (erst wenn das Raster steht) */
+.moments.is-grid .moments__grid figure:hover img { scale: 1.07; }
+.moments.is-grid .moments__grid figure:hover::after { opacity: 1; }
+.moments.is-grid .moments__grid figure:hover figcaption { opacity: 1; transform: none; }
+
+/* Titel teilt sich beim Herauszoomen: „Momente,“ nach links, „die bleiben.“ nach rechts */
+.moments__text { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; text-align: center; color: var(--weiss); pointer-events: none;
+  opacity: calc(1 - var(--k) * 2.6); background: rgba(16, 26, 28, calc(.3 - var(--k) * .9)); }
+.moments__title { margin: 0; font-weight: 300; font-size: clamp(44px, 7.4vw, 136px); line-height: .98; letter-spacing: -.035em; }
+.moments__title span { display: block; }
+.moments__l1 { transform: translateX(calc(var(--k) * -42vw)); }
+.moments__l2 { transform: translateX(calc(var(--k) * 42vw)); }
+
+
+/* Weiches Scrollen aktiv: native Sanft-Animation aus, sonst kämpfen beide */
+html.has-smooth { scroll-behavior: auto; }
+
+/* =====================================================================
+   „cells“: Ihr nächster Schritt – Linien ziehen auf, Karten wischen ein
+   ===================================================================== */
+.cells { position: relative; height: 280vh; --k: 0; }
+.cells__pin { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 640px; overflow: hidden; color: var(--weiss); }
+.cells__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(calc(1.12 - var(--k) * .12)); }
+.cells__shade { position: absolute; inset: 0; background: rgba(16, 26, 28, .45); }
+.cells__lines i, .cells__lines b { position: absolute; background: rgba(255,255,255,.3); }
+.cells__lines i { top: 0; bottom: 0; width: 1px; transform-origin: top; transform: scaleY(min(1, calc(var(--k) * 4))); }
+.cells__lines i:nth-child(1) { left: 25%; }
+.cells__lines i:nth-child(2) { left: 50%; }
+.cells__lines i:nth-child(3) { left: 75%; }
+.cells__lines b { left: 0; right: 0; top: 50%; height: 1px; transform-origin: left; transform: scaleX(min(1, calc(var(--k) * 4))); }
+.cells__head { position: absolute; z-index: 2; left: var(--pad); top: calc(50% - 40px); transform: translateY(-100%); width: calc(50vw - var(--pad) - 40px); opacity: min(1, calc(var(--k) * 5)); }
+.cells__title { margin: 0 0 18px; font-weight: 300; font-size: clamp(38px, 4.4vw, 76px); line-height: 1.02; letter-spacing: -.03em; }
+.cells__head p { max-width: 340px; color: rgba(255,255,255,.85); }
+.cells__grid { position: absolute; left: 0; right: 0; top: 50%; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.card {
+  grid-column: var(--c); grid-row: 1; position: relative; z-index: 2;
+  display: flex; flex-direction: column; margin: 1px 0 0 1px; padding: clamp(22px, 2.2vw, 36px);
+  background: var(--weiss); color: var(--ink);
+  clip-path: inset(100% 0 0 0); transition: clip-path 1s var(--ease), background .5s, color .5s;
+}
+.card.is-in { clip-path: inset(0 0 0 0); }
+.no-js .card { clip-path: none; }
+.card__n { font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--grau); transition: color .5s; }
+.card strong { margin-top: auto; font-weight: 300; font-size: clamp(22px, 1.9vw, 32px); line-height: 1.1; color: var(--petrol); transition: color .5s; }
+.card__txt { margin: 10px 0 20px; font-size: 13px; line-height: 1.6; max-width: 280px; }
+.card__go { display: inline-flex; gap: 10px; font-size: 13px; font-weight: 500; }
+.card__go::after { content: "→"; transition: transform .6s var(--ease); }
+.card:hover { background: var(--petrol); color: var(--weiss); }
+.card:hover strong, .card:hover .card__n { color: var(--weiss); }
+.card:hover .card__go::after { transform: translateX(6px); }
+
+/* =====================================================================
+   Konfigurator: Garten baut sich beim Scrollen auf (Szene per JS gezeichnet)
+   ===================================================================== */
+.planner { position: relative; height: 320vh; background: var(--weiss); }
+.planner__pin { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 640px;
+  display: grid; grid-template-columns: minmax(280px, 30%) 1fr; gap: 4vw; align-items: center; padding: 96px var(--pad) 40px; }
+.planner__text .label { color: var(--grau); }
+.planner__title { margin: 16px 0 20px; font-weight: 300; font-size: clamp(34px, 3.8vw, 64px); line-height: 1.05; letter-spacing: -.03em; color: var(--ink); }
+.planner__text > p:not(.label) { max-width: 340px; }
+.planner__steps { list-style: none; margin: 32px 0 36px; padding: 0; border-top: 1px solid var(--line); }
+.planner__steps li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line);
+  font-size: 13px; color: rgba(5, 73, 88, .38); transition: color .5s var(--ease); }
+.planner__steps li::after { content: "✓"; opacity: 0; transform: translateX(-6px); transition: opacity .4s, transform .5s var(--ease); }
+.planner__steps li.is-done { color: var(--ink); }
+.planner__steps li.is-done::after { opacity: 1; transform: none; }
+.planner__scene { position: relative; height: 100%; min-height: 0; }
+.planner__svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.iso-cursor { transition: transform .8s var(--ease), opacity .4s; pointer-events: none; }
+/* Wasser lebt: Reflexe glimmen, Schimmer atmet */
+.iso-glint { animation: glint 4.5s ease-in-out infinite; }
+.iso-glint--b { animation-delay: -2.2s; }
+@keyframes glint { 0%, 100% { opacity: .25; } 50% { opacity: .95; } }
+.iso-shine { animation: shine 7s ease-in-out infinite; }
+@keyframes shine { 0%, 100% { opacity: .15; } 50% { opacity: .55; } }
+.planner__scene { position: relative; }
+/* Verschieben: erst möglich, wenn der Garten steht */
+.planner.is-ready .iso-drag { cursor: grab; touch-action: none; }
+.planner.is-ready .iso-drag:hover { filter: brightness(1.03); }
+.iso-drag.is-grab { cursor: grabbing; }
+
+.planner__hint { position: absolute; left: 50%; bottom: 4%; transform: translate(-50%, 10px); margin: 0;
+  display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--ink); white-space: nowrap;
+  opacity: 0; transition: opacity .6s var(--ease), transform .6s var(--ease); pointer-events: none; }
+.planner__hint::before { content: "↔"; font-size: 15px; }
+.planner.is-ready .planner__hint { opacity: .75; transform: translate(-50%, 0); }
+.planner.is-ready .planner__hint.is-used { opacity: 0; }
+
+/* Popup: eckige Karte, gleitet neben dem Garten herein */
+.planner__popup { position: absolute; right: 0; bottom: 6%; z-index: 3; width: min(360px, 92%);
+  padding: 28px 28px 24px; background: var(--weiss); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(5, 73, 88, .12);
+  opacity: 0; transform: translateY(24px); transition: opacity .5s var(--ease), transform .7s var(--ease); }
+.planner__popup.is-on { opacity: 1; transform: none; }
+.planner__popup .label { color: var(--grau); }
+.planner__popup-title { margin: 10px 0 8px; font-weight: 300; font-size: 26px; line-height: 1.15; color: var(--ink); }
+.planner__popup p:not(.label):not(.planner__popup-title) { font-size: 13px; line-height: 1.6; margin-bottom: 20px; }
+.planner__popup-btns { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.planner__popup-close { background: none; border: 0; padding: 0 0 4px; font: inherit; font-size: 13px; font-weight: 500; color: var(--ink); border-bottom: 1px solid currentColor; cursor: pointer; }
+
+.btn--petrol { background: var(--petrol); color: var(--weiss); }
+/* Gegenstück zum weißen Button: im Hover füllt sich Weiß innerhalb einer Petrol-Kontur */
+.btn--petrol { box-shadow: inset 0 0 0 1px var(--petrol); }
+.btn--petrol::before { background: var(--weiss); inset: 1px; transform: none; clip-path: inset(100% 0 0 0); transition: clip-path .55s var(--ease); }
+.btn--petrol:hover::before { clip-path: inset(0 0 0 0); }
+.btn--petrol:hover { color: var(--petrol); }
+
+/* ---------- Fußzeile ---------- */
+.foot { background: var(--ink); color: rgba(255,255,255,.75); padding: var(--space) var(--pad) 28px; }
+/* Haarlinie wie die Rasterlinien: trennt eine Petrol-Karte im Hover von der Fußzeile */
+.foot { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); }
+.foot__top { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; flex-wrap: wrap; padding-bottom: clamp(64px, 7vw, 110px); }
+.foot__title { margin: 0; font-weight: 300; font-size: clamp(36px, 5vw, 88px); line-height: 1; letter-spacing: -.03em; color: var(--weiss); }
+.foot__cols { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr 1.5fr; gap: 32px; align-items: start; padding: 48px 0 72px; border-top: 1px solid var(--wline); font-size: 13px; }
+.foot__brand img { width: 130px; height: auto; margin-bottom: 20px; }
+.foot__brand p { max-width: 260px; line-height: 1.6; }
+.foot__col { display: flex; flex-direction: column; gap: 8px; }
+.foot__col > span, .foot__news > span { display: block; font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.5); margin-bottom: 6px; }
+.foot__col a { transition: color .3s; }
+
+/* Newsletter: eckiges Feld mit Linie */
+.foot__news p { margin-bottom: 14px; line-height: 1.6; }
+.foot__field { display: flex; border-bottom: 1px solid rgba(255,255,255,.5); }
+.foot__field input { flex: 1; min-width: 0; padding: 10px 0; background: none; border: 0; color: var(--weiss); font: inherit; font-size: 14px; }
+.foot__field input::placeholder { color: rgba(255,255,255,.5); }
+.foot__field input:focus { outline: none; }
+.foot__field:focus-within { border-bottom-color: var(--weiss); }
+.foot__field button { background: none; border: 0; color: var(--weiss); font-size: 18px; cursor: pointer; padding: 0 4px; transition: transform .5s var(--ease); }
+.foot__field button:hover { transform: translateX(4px); }
+.foot__consent { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: 11px; line-height: 1.5; color: rgba(255,255,255,.6); cursor: pointer; }
+.foot__consent input { margin-top: 2px; accent-color: var(--weiss); border-radius: 0; }
+.foot__consent a { text-decoration: underline; }
+.foot__msg { margin-top: 10px; font-size: 12px; color: var(--weiss); min-height: 1em; }
+.foot a:hover { color: var(--weiss); }
+.foot__bottom { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 20px; border-top: 1px solid var(--wline); font-size: 12px; color: rgba(255,255,255,.55); }
+.foot__bottom a + a { margin-left: 22px; }
+
+/* ---------- Einblenden ---------- */
+html:not(.no-js) .reveal { opacity: 0; transform: translateY(28px); transition: opacity 1.1s var(--ease), transform 1.1s var(--ease); }
+html:not(.no-js) .reveal.is-in { opacity: 1; transform: none; }
+
+/* ---------- Tablet ---------- */
+@media (max-width: 1100px) {
+  .foot__cols { grid-template-columns: 1fr 1fr 1fr; }
+  .foot__brand, .foot__news { grid-column: 1 / -1; }
+  .foot__news { max-width: 420px; }
+}
+
+/* ---------- Handy: Effekte aus, Inhalt untereinander ---------- */
+@media (max-width: 760px) {
+  .nav { grid-template-columns: 1fr auto; height: 64px; }
+  .nav__left { display: none; }
+  .nav__logo { justify-self: start; width: 116px; height: 30px; }
+  .nav__logo img { width: 116px; }
+  .nav__right a:first-child { display: none; }
+
+  .hero__title { top: 24%; font-size: 15vw; }
+  .hero__l2 { padding-left: 0; }
+  .hero__lead { bottom: 96px; right: var(--pad); }
+  .hero__lead br { display: none; }
+  .hero__scroll { left: var(--pad); right: auto; bottom: 32px; }
+
+  /* Bühne kompakter: Leiste aus, Infos unter dem Namen */
+  .stage { height: 300vh; }
+  .intro { grid-template-columns: 1fr; gap: 20px; }
+  .intro .label { padding-top: 0; }
+  .intro__text { justify-self: start; }
+  .copy__name { font-size: 15vw; bottom: 180px; }
+  .copy__side { left: var(--pad); bottom: 32px; max-width: none; }
+
+  .lead { grid-template-columns: 1fr; gap: 16px; }
+
+  .values { height: 500vh; }
+  .vword__t span { white-space: normal; }
+  .values__pin { padding-top: 84px; }
+  .values__top { grid-template-columns: 1fr; gap: 6px; }
+  .vword__w { font-size: 10.4vw; letter-spacing: -.03em; }
+
+  .moments { height: auto; --s: 1; --k: 1; }
+  .moments__pin { position: relative; height: auto; min-height: 0; padding: 0 0 24px; }
+  .moments__text { position: relative; inset: auto; opacity: 1; background: none; color: var(--ink); text-align: left; place-items: start; padding: 0 var(--pad) 32px; }
+  .moments__title { transform: none; font-size: 44px; }
+  .moments__grid { position: relative; inset: auto; padding: 0 var(--pad); grid-template-columns: 1fr 1fr; grid-template-rows: none; gap: 8px; transform: none; }
+  .moments__grid figure { aspect-ratio: 4 / 5; }
+  .moments__grid .moments__key { grid-column: 1 / -1; aspect-ratio: 4 / 3; order: -1; }
+  .moments__grid img { transform: none; }
+  .moments__grid figure { opacity: 1; transform: none; }
+  .moments__grid figure::after { opacity: 1; }
+  .moments__grid figcaption { opacity: 1; transform: none; font-size: 15px; left: 12px; bottom: 10px; }
+  .moments__l1, .moments__l2 { transform: none; }
+
+  /* Konfigurator: Text oben, Garten darunter, bleibt beim Scrollen stehen */
+  .planner { height: 260vh; }
+  .planner__pin { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 8px; padding: 80px var(--pad) 88px; align-items: start; }
+  .planner__title { font-size: 34px; margin: 10px 0 0; }
+  .planner__text > p:not(.label), .planner__steps { display: none; }
+  .planner__text .btn { position: absolute; left: var(--pad); right: var(--pad); bottom: 24px; justify-content: center; }
+
+  .cells { height: auto; --k: 1; }
+  .cells__lines { display: none; }
+  .cells__pin { position: relative; height: auto; min-height: 0; padding: 88px var(--pad) 24px; }
+  .cells__head { position: relative; left: auto; top: auto; transform: none; width: auto; margin-bottom: 36px; }
+  .cells__grid { position: relative; inset: auto; display: flex; flex-direction: column; gap: 8px; }
+  .card { min-height: 220px; margin: 0; clip-path: none; }
+
+  .foot__cols { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  html:not(.no-js) .reveal { opacity: 1; transform: none; }
+  .card { clip-path: none; }
+}
