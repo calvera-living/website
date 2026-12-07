@@ -432,80 +432,28 @@ a.moment:hover .moment__cap strong::after { opacity: 1; }
 .planner__link svg { width: 20px; height: auto; transition: transform .4s var(--ease); }
 .planner__link:hover { border-color: var(--weiss); }
 .planner__link:hover svg { transform: translateX(6px); }
-/* Screenshot-Bühne: hellere Fläche dahinter, App-Fenster, schwebende Karte + Hinweis */
-.planner__visual { position: relative; padding: 8% 0 10%; }
-.planner__backdrop {
-  position: absolute; top: 0; bottom: 0; left: 14%; right: 0;
-  background: linear-gradient(140deg, rgba(255,255,255,.085), rgba(255,255,255,.025) 70%);
-  box-shadow: inset 1px 1px 0 rgba(255,255,255,.08);
-}
+/* Screenshot: ruhig, vollständig sichtbar, feine Kante, kein Fenster-Rahmen, keine Zusatzkarten */
+.planner__visual { position: relative; padding-right: 7vw; }
 .planner__shot {
-  position: relative; z-index: 1; display: block; overflow: hidden; background: var(--weiss);
-  box-shadow: 0 60px 110px -40px rgba(0,0,0,.6), 0 18px 40px -18px rgba(0,0,0,.35);
+  position: relative; display: block; overflow: hidden; background: var(--weiss);
+  outline: 1px solid rgba(255,255,255,.22); outline-offset: 10px;
+  box-shadow: 0 50px 100px -50px rgba(0,0,0,.55);
 }
-.planner__bar {
-  position: relative; display: flex; align-items: center; gap: 7px;
-  height: clamp(24px, 2.1vw, 34px); padding: 0 clamp(10px, 1vw, 16px);
-  background: #f5f5f4; border-bottom: 1px solid #e4e4e2;
-}
-.planner__bar i { width: 8px; height: 8px; border-radius: 50%; background: #d9d8d5; }
-.planner__bar em {
-  position: absolute; left: 50%; transform: translateX(-50%);
-  font-style: normal; font-size: .6rem; font-weight: 500; letter-spacing: .24em; text-transform: uppercase; color: #a29d96;
-}
-.planner__shot img { display: block; width: 100%; height: auto; }
-.planner__live {
-  position: absolute; z-index: 2; top: 3%; left: -3%;
-  display: inline-flex; align-items: center; gap: 10px; padding: 11px 18px;
-  background: var(--weiss); color: var(--petrol);
-  font-size: .62rem; font-weight: 500; letter-spacing: .24em; text-transform: uppercase; line-height: 1;
-  box-shadow: 0 20px 40px -18px rgba(0,0,0,.45);
-}
-.planner__live b { position: relative; width: 7px; height: 7px; border-radius: 50%; background: var(--petrol); }
-.planner__live b::after {
-  content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1px solid var(--petrol);
-  animation: live-pulse 2.4s var(--ease) infinite;
-}
-@keyframes live-pulse { from { transform: scale(.4); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
-.planner__card {
-  position: absolute; z-index: 2; left: -6%; bottom: 2%;
-  width: clamp(210px, 16vw, 280px); padding: clamp(16px, 1.4vw, 24px) clamp(16px, 1.5vw, 24px);
-  background: var(--weiss); color: var(--grau); font-size: .72rem; font-weight: 300; line-height: 1.3;
-  box-shadow: 0 50px 90px -30px rgba(0,0,0,.55);
-}
-.planner__card-title { font-size: .6rem; font-weight: 500; letter-spacing: .24em; text-transform: uppercase; color: var(--petrol); margin-bottom: 12px; }
-.planner__card li { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-top: 1px solid #ededeb; }
-.planner__card-sum {
-  display: flex; justify-content: space-between; align-items: baseline;
-  margin-top: 4px; padding-top: 14px; border-top: 1px solid #d6d6d3;
-}
-.planner__card-sum span { font-size: .7rem; letter-spacing: .08em; }
-.planner__card-sum strong { font-size: clamp(1.1rem, 1.4vw, 1.4rem); font-weight: 400; color: var(--petrol); letter-spacing: .01em; }
+.planner__shot img { display: block; width: 100%; height: auto; transition: transform 1.2s var(--ease); }
+.planner__shot:hover img { transform: scale(1.02); }
 
-/* Beim Scrollen: Fenster öffnet sich, Bild setzt sich, Karte und Hinweis schweben leicht versetzt */
+/* Beim Scrollen: Bild öffnet sich sanft von unten */
 @supports (animation-timeline: view()) {
-  .planner__shot { animation: shot-open linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
-  .planner__shot img { animation: shot-settle linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
-  .planner__card { animation: float-card linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; }
-  .planner__live { animation: float-live linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; }
-  @keyframes shot-open { from { clip-path: inset(8% 0 8% 14%); } to { clip-path: inset(-20%); } }
-  @keyframes shot-settle { from { transform: scale(1.08); } to { transform: none; } }
-  @keyframes float-card { from { transform: translateY(90px); } to { transform: translateY(-60px); } }
-  @keyframes float-live { from { transform: translateY(50px); } to { transform: translateY(-40px); } }
+  .planner__shot { animation: shot-open linear both; animation-timeline: view(); animation-range: entry 10% cover 40%; }
+  @keyframes shot-open { from { clip-path: inset(18% 0 0 0); opacity: .4; } to { clip-path: inset(-120px); opacity: 1; } } /* negativ: Rahmenlinie und Schatten bleiben sichtbar */
 }
 @media (max-width: 900px) {
-  .planner { grid-template-columns: 1fr; gap: 40px; padding: var(--abstand) 0 var(--abstand) var(--rand); }
-  .planner__text { padding-right: var(--rand); }
-  .planner__visual { padding: 12% 0 14%; }
-  .planner__backdrop { left: 10%; }
-  .planner__live { top: 4%; left: 0; padding: 9px 14px; }
-  .planner__card { left: 4%; bottom: 0; width: 56%; padding: 14px 16px; }
-  .planner__card ul { display: none; }
-  .planner__card-title { margin-bottom: 8px; }
-  .planner__card-sum { margin-top: 0; padding-top: 8px; }
+  .planner { grid-template-columns: 1fr; gap: 40px; padding: var(--abstand) var(--rand); }
+  .planner__visual { padding-right: 0; }
+  .planner__title { white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .planner__shot, .planner__shot img, .planner__card, .planner__live, .planner__live b::after { animation: none !important; }
+  .planner__shot { animation: none !important; }
 }/* Animierter Rasterplan (isometrisch, wird per JS aufgebaut) */
 .iso { display: block; position: relative; }
 .iso__svg {
